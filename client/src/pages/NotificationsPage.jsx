@@ -1,6 +1,7 @@
 import { BellRing, Check, CheckCheck, ExternalLink, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import QuickRemindActions from '../components/QuickRemindActions';
 import { usePWA } from '../hooks/usePWA';
 import { notificationsApi } from '../services/api';
 import {
@@ -185,8 +186,12 @@ export default function NotificationsPage() {
                     <div className="flex flex-wrap gap-3 text-[11px] text-slate-500">
                       <span>In-App: Delivered</span>
                       <span>Borrower Email: {n.channels?.borrowerEmail || 'skipped'}</span>
-                      <span>Borrower SMS: {n.channels?.sms || 'skipped'}</span>
-                      <span>Borrower WhatsApp: {n.channels?.whatsapp || 'skipped'}</span>
+                      {n.channels?.sms && n.channels.sms !== 'skipped' && (
+                        <span>Borrower SMS: {n.channels.sms}</span>
+                      )}
+                      {n.channels?.whatsapp && n.channels.whatsapp !== 'skipped' && (
+                        <span>Borrower WhatsApp: {n.channels.whatsapp}</span>
+                      )}
                       <span>Your Email: {n.channels?.email || 'skipped'}</span>
                     </div>
 
@@ -219,6 +224,7 @@ export default function NotificationsPage() {
                   </div>
 
                   <div className="flex flex-wrap shrink-0 items-center gap-2">
+                    <QuickRemindActions borrower={n.borrower} />
                     {n.borrower?._id && (
                       <Link
                         to={`/borrowers/${n.borrower._id}`}

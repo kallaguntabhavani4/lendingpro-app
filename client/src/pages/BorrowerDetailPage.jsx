@@ -13,6 +13,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import BorrowerFormModal from '../components/BorrowerFormModal';
 import ConfirmModal from '../components/ConfirmModal';
 import PaymentModal from '../components/PaymentModal';
+import QuickRemindActions from '../components/QuickRemindActions';
 import StatusBadge from '../components/StatusBadge';
 import { borrowersApi } from '../services/api';
 import {
@@ -116,7 +117,8 @@ export default function BorrowerDetailPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <QuickRemindActions borrower={borrower} />
           {borrower.remainingAmount > 0 && (
             <button
               type="button"
