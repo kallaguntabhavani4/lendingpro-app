@@ -3,7 +3,7 @@ services:
     name: lendingpro-app
     runtime: node
     plan: free
-    buildCommand: npm --prefix client install && npm --prefix client run build && npm --prefix server install
+    buildCommand: npm --prefix client install --include=dev && npm --prefix client run build && npm --prefix server install --omit=dev
     startCommand: npm --prefix server start
     healthCheckPath: /api/health
     envVars:
