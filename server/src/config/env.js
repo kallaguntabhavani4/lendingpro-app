@@ -31,6 +31,12 @@ const env = {
     pass: process.env.SMTP_PASS || '',
     from: process.env.EMAIL_FROM || 'LendingPro Alerts <alerts@lendingpro.in>',
   },
+  emailApi: {
+    brevoKey: process.env.BREVO_API_KEY || '',
+    resendKey: process.env.RESEND_API_KEY || '',
+    webhookUrl: process.env.EMAIL_WEBHOOK_URL || '',
+    webhookToken: process.env.EMAIL_WEBHOOK_TOKEN || '',
+  },
   adminAlertEmail: process.env.ADMIN_ALERT_EMAIL || process.env.ADMIN_EMAIL || '',
   adminAlertPhone: process.env.ADMIN_ALERT_PHONE || '',
   twilio: {

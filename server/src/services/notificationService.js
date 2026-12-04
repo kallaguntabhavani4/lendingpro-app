@@ -99,9 +99,101 @@ function getTransporterForConfig(smtp) {
   return transporter;
 }
 
+function parseEmailSender(fromHeader, fallbackEmail) {
+  const match = String(fromHeader || '').match(/^(.*?)<([^>]+)>/);
+  if (match) {
+    return {
+      name: match[1].trim().replace(/^["']|["']$/g, '') || 'LendingPro Alerts',
+      email: match[2].trim(),
+    };
+  }
+  const email = (fromHeader && fromHeader.includes('@') ? fromHeader.trim() : '') || fallbackEmail || 'alerts@lendingpro.in';
+  return { name: 'LendingPro Alerts', email };
+}
+
+async function postJsonEmailProvider({ label, url, headers, payload, toEmail, checkJsonError = false }) {
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(payload),
+    });
+    const bodyText = await res.text().catch(() => '');
+    if (!res.ok) {
+      console.error(`[${label} Error -> ${toEmail}]`, res.status, bodyText);
+      return { status: 'failed', previewUrl: '', error: bodyText || `HTTP ${res.status}` };
+    }
+    if (checkJsonError && bodyText.trim().startsWith('{')) {
+      try {
+        const parsed = JSON.parse(bodyText);
+        if (parsed.ok === false || parsed.error) {
+          const msg = parsed.error || `${label} returned error`;
+          console.error(`[${label} Error -> ${toEmail}]`, msg);
+          return { status: 'failed', previewUrl: '', error: msg };
+        }
+      } catch {
+        // Ignore non-JSON body on 2xx response
+      }
+    }
+    return { status: 'sent', previewUrl: '' };
+  } catch (err) {
+    console.error(`[${label} Error -> ${toEmail}]`, err.message);
+    return { status: 'failed', previewUrl: '', error: err.message };
+  }
+}
+
+async function dispatchHttpsEmailApi(smtp, toEmail, subject, textBody) {
+  const { webhookUrl, webhookToken, brevoKey, resendKey } = env.emailApi;
+  const sender = parseEmailSender(smtp.from, smtp.user);
+
+  if (webhookUrl) {
+    return postJsonEmailProvider({
+      label: 'Email Webhook',
+      url: webhookUrl,
+      headers: webhookToken ? { Authorization: `Bearer ${webhookToken}` } : {},
+      payload: {
+        to: toEmail,
+        subject,
+        text: textBody,
+        from: smtp.from,
+        ...(webhookToken ? { token: webhookToken } : {}),
+      },
+      toEmail,
+      checkJsonError: true,
+    });
+  }
+
+  if (brevoKey) {
+    return postJsonEmailProvider({
+      label: 'Brevo Email',
+      url: 'https://api.brevo.com/v3/smtp/email',
+      headers: { 'api-key': brevoKey, Accept: 'application/json' },
+      payload: { sender, to: [{ email: toEmail }], subject, textContent: textBody },
+      toEmail,
+    });
+  }
+
+  if (resendKey) {
+    return postJsonEmailProvider({
+      label: 'Resend Email',
+      url: 'https://api.resend.com/emails',
+      headers: { Authorization: `Bearer ${resendKey}` },
+      payload: { from: `${sender.name} <${sender.email}>`, to: [toEmail], subject, text: textBody },
+      toEmail,
+    });
+  }
+
+  return null;
+}
+
 async function dispatchEmailAlert(smtp, toEmail, subject, textBody) {
   if (!toEmail) {
     return { status: 'skipped', previewUrl: '' };
+  }
+
+  const httpsResult = await dispatchHttpsEmailApi(smtp, toEmail, subject, textBody);
+  if (httpsResult) {
+    return httpsResult;
   }
 
   const transporter = getTransporterForConfig(smtp);
@@ -145,8 +237,11 @@ async function dispatchEmailAlert(smtp, toEmail, subject, textBody) {
 
 export async function sendTestEmailAlert(owner, recipientEmail) {
   const config = resolveOwnerDeliveryConfig(owner);
+  const hasHttpsEmail = Boolean(
+    env.emailApi.webhookUrl || env.emailApi.brevoKey || env.emailApi.resendKey
+  );
   const transporter = getTransporterForConfig(config.smtp);
-  if (!transporter) {
+  if (!hasHttpsEmail && !transporter) {
     const err = new Error('Please configure SMTP / Gmail address and App Password first.');
     err.statusCode = 400;
     throw err;
@@ -189,7 +284,12 @@ async function dispatchTwilioMessage(twilio, { to, from, body }) {
       },
       body: form.toString(),
     });
-    return res.ok ? 'sent' : 'failed';
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      console.error(`[Notification Twilio Error -> ${to}]`, res.status, errText);
+      return 'failed';
+    }
+    return 'sent';
   } catch (err) {
     console.error('[Notification Twilio Error]', err.message);
     return 'failed';
