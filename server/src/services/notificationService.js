@@ -85,6 +85,11 @@ function getTransporterForConfig(smtp) {
     return transporterCache.get(cacheKey);
   }
   const transporter = nodemailer.createTransport({
+    pool: true,
+    maxConnections: 3,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
     host: smtp.host,
     port: smtp.port,
     secure: smtp.secure,

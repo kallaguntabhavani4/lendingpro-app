@@ -79,12 +79,14 @@ export default function BorrowersPage() {
       await borrowersApi.create(payload);
     }
     window.dispatchEvent(new Event('mlms-alerts-updated'));
+    setTimeout(() => window.dispatchEvent(new Event('mlms-alerts-updated')), 1500);
     await loadBorrowers();
   };
 
   const handleRecordPayment = async (borrowerId, payload) => {
     await borrowersApi.addPayment(borrowerId, payload);
     window.dispatchEvent(new Event('mlms-alerts-updated'));
+    setTimeout(() => window.dispatchEvent(new Event('mlms-alerts-updated')), 1500);
     await loadBorrowers();
   };
 

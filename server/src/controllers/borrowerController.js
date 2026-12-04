@@ -127,11 +127,14 @@ export async function createBorrower(req, res, next) {
       notes: data.notes || '',
     });
 
-    // Generate alert immediately if due date is already upcoming or overdue
-    await runDueDateChecks(new Date(), ownerId);
-    const freshBorrower = await Borrower.findById(borrower._id);
+    // Run alert & external email/SMS/WhatsApp dispatch asynchronously so saving is instant
+    setImmediate(() => {
+      runDueDateChecks(new Date(), ownerId).catch((err) => {
+        console.error('[Borrower Create Alert Error]', err.message);
+      });
+    });
 
-    res.status(201).json({ borrower: freshBorrower });
+    res.status(201).json({ borrower });
   } catch (err) {
     next(err);
   }
@@ -183,10 +186,14 @@ export async function updateBorrower(req, res, next) {
     });
 
     await borrower.save();
-    await runDueDateChecks(new Date(), ownerId);
 
-    const updated = await Borrower.findById(borrower._id);
-    res.json({ borrower: updated });
+    setImmediate(() => {
+      runDueDateChecks(new Date(), ownerId).catch((err) => {
+        console.error('[Borrower Update Alert Error]', err.message);
+      });
+    });
+
+    res.json({ borrower });
   } catch (err) {
     next(err);
   }
