@@ -151,7 +151,12 @@ export function buildSmsReminderUrl(borrower) {
   if (!borrower?.phone) return null;
   const cleaned = borrower.phone.replace(/[^\d+]/g, '');
   if (!cleaned) return null;
-  return `sms:${cleaned}?body=${encodeURIComponent(buildReminderMessage(borrower))}`;
+  const normalized = cleaned.startsWith('+')
+    ? cleaned
+    : cleaned.length === 10
+      ? `+91${cleaned}`
+      : `+${cleaned}`;
+  return `sms:${normalized}?body=${encodeURIComponent(buildReminderMessage(borrower))}`;
 }
 
 export function buildEmailReminderUrl(borrower) {
